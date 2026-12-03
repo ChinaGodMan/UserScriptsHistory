@@ -75,6 +75,7 @@ jobs:
           total_ok_ratings=${total_ok_ratings:-0}
           total_bad_ratings=${total_bad_ratings:-0}
           total_daily_installs=${total_daily_installs:-0}
+          total_daily_installs=$(format_total "$((total_daily_installs))")
 
           # 将数据写入 JSON 文件
           echo "{
@@ -101,9 +102,7 @@ jobs:
           git config --global user.email "chinagodman1@gmail.com"
           git config --global user.signingkey "${{ secrets.GPG_PRIVATE_ID }}"
 
-      - name: 提交和推送更改
-        env:
-          GITHUB_TOKEN: ${{ secrets.QWY_SYNC_BOT_TOKEN }}
+      - name: 提交和推送更改      
         run: |
           git pull
           # 添加更改
