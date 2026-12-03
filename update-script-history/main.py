@@ -1,60 +1,4 @@
 import json
-import os
-import requests
-import matplotlib.pyplot as plt
-import pandas as pd
-import mplcyberpunk
-from datetime import datetime
-import cloudscraper
-
-scraper = cloudscraper.create_scraper()
-
-def fetch_json_data(url):
-    try:
-        response = scraper.get(url)
-        response.raise_for_status()  # 如果请求失败，将引发 HTTPError
-        return response.json()
-    except requests.exceptions.RequestException as e:
-        print(f"错误：无法从 {url} 获取 JSON 数据: {e}")
-    except json.JSONDecodeError as e:
-        print(f"错误：解析 JSON 数据时出错: {e}")
-    return None
-
-
-def fetch_script_stats(greasyfork_id, is_sleazy, call=True):
-    base_url = 'https://api.sleazyfork.org' if is_sleazy else 'https://api.greasyfork.org'
-    url = f'{base_url}/scripts/{greasyfork_id}/stats.json'
-    try:
-        response = requests.get(url, verify=False)
-        if response.status_code == 404:
-            # 如果返回 404，取反 is_sleazy 并重新调用自身
-            print(f"警告：{url} 返回 404，尝试切换平台...")
-            if call:
-                return fetch_script_stats(greasyfork_id, not is_sleazy, False)
-            else:
-                return None
-        response.raise_for_status()
-        return response.json()
-    except requests.exceptions.RequestException as e:
-        print(f"错误：请求 {url} 时失败: {e}")
-    except json.JSONDecodeError as e:
-        print(f"错误：解析脚本统计数据时出错: {e}")
-    return None
-
-
-def plot_script_stats(script_name, greasyfork_id, star_json):
-    """
-    绘制并保存脚本的统计图像
-    :param script_name: 脚本名称
-    :param greasyfork_id: 脚本 ID,用于保存文件名
-    :param star_json: 脚本统计数据 JSON
-    """
-    star_date = []
-    star_installs = []
-    star_temp = 0
-
-    for date, stats in star_json.items():
-        star_date.append(date)
         star_temp += stats.get('installs', 0)
         star_installs.append(star_temp)
     output_dir = 'stats'
@@ -113,7 +57,9 @@ def main():
         if not star_json:
             continue
         plot_script_stats(script_name, greasyfork_id, star_json)     
+    script_update_checks["total_int"] =script_update_checks["total"]   
     script_update_checks = dict(sorted(script_update_checks.items(), key=lambda item: item[1], reverse=True))
+    script_update_checks["total"] = format_total(script_update_checks["total"])
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(script_update_checks, f, ensure_ascii=False, indent=4)
 
