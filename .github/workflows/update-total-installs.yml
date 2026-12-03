@@ -68,7 +68,8 @@ jobs:
 
           # 检查是否有计算结果为空
           total_installs=${total_installs:-0}
-          #total_installs=$(format_total "$((total_installs))")
+          #转换
+          total_installs=$(format_total "$((total_installs))")
           num_scripts=${num_scripts:-0}
           total_good_ratings=${total_good_ratings:-0}
           total_ok_ratings=${total_ok_ratings:-0}
