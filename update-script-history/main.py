@@ -1,4 +1,89 @@
 import json
+import os
+import requests
+import matplotlib.pyplot as plt
+import pandas as pd
+import mplcyberpunk
+from datetime import datetime
+import cloudscraper
+
+scraper = cloudscraper.create_scraper()
+def format_total(num):
+    first_digit = str(num)[0:1]
+    second_digit = str(num)[1:2] if len(str(num)) > 1 else "0"
+    second_digit_rounded = 0 if int(second_digit) < 5 else 5
+
+    if num >= 1000000000:  # 1B+ w/ one decimal place
+        formatted_num = str(num // 1000000000)
+        remainder = (num % 1000000000) // 100000000
+        if remainder != 0:
+            formatted_num += f".{remainder}"
+        formatted_num += "B+"
+    elif num >= 10000000:  # abbr 10,000,000+ to 999,000,000+
+        formatted_num = f"{(num // 1000000) * 1000000:,}+"
+    elif num >= 1000000:  # abbr 1,000,000+ to 9,500,000+
+        formatted_num = f"{first_digit},{second_digit}00,000+"
+    elif num >= 100000:  # abbr 100,000+ to 950,000+
+        formatted_num = f"{first_digit}{second_digit_rounded}0,000+"
+    elif num >= 10000:  # abbr 10,000+ to 90,000+
+        formatted_num = f"{first_digit}0,000+"
+    elif num >= 1000:  # abbr 1K to 9.9K
+        formatted_num = str(num // 1000)
+        remainder = (num % 1000) // 100
+        if remainder != 0:
+            formatted_num += f".{remainder}"
+        formatted_num += "K"
+    else:  # preserve <1K as is
+        formatted_num = str(num)
+
+    return formatted_num
+
+def fetch_json_data(url):
+    try:
+        response = scraper.get(url)
+        response.raise_for_status()  # 如果请求失败，将引发 HTTPError
+        return response.json()
+    except requests.exceptions.RequestException as e:
+        print(f"错误：无法从 {url} 获取 JSON 数据: {e}")
+    except json.JSONDecodeError as e:
+        print(f"错误：解析 JSON 数据时出错: {e}")
+    return None
+
+
+def fetch_script_stats(greasyfork_id, is_sleazy, call=True):
+    base_url = 'https://api.sleazyfork.org' if is_sleazy else 'https://api.greasyfork.org'
+    url = f'{base_url}/scripts/{greasyfork_id}/stats.json'
+    try:
+        response = requests.get(url, verify=False)
+        if response.status_code == 404:
+            # 如果返回 404，取反 is_sleazy 并重新调用自身
+            print(f"警告：{url} 返回 404，尝试切换平台...")
+            if call:
+                return fetch_script_stats(greasyfork_id, not is_sleazy, False)
+            else:
+                return None
+        response.raise_for_status()
+        return response.json()
+    except requests.exceptions.RequestException as e:
+        print(f"错误：请求 {url} 时失败: {e}")
+    except json.JSONDecodeError as e:
+        print(f"错误：解析脚本统计数据时出错: {e}")
+    return None
+
+
+def plot_script_stats(script_name, greasyfork_id, star_json):
+    """
+    绘制并保存脚本的统计图像
+    :param script_name: 脚本名称
+    :param greasyfork_id: 脚本 ID,用于保存文件名
+    :param star_json: 脚本统计数据 JSON
+    """
+    star_date = []
+    star_installs = []
+    star_temp = 0
+
+    for date, stats in star_json.items():
+        star_date.append(date)
         star_temp += stats.get('installs', 0)
         star_installs.append(star_temp)
     output_dir = 'stats'
@@ -31,6 +116,7 @@ def main():
         return
     script_update_checks = {}
     script_update_checks["total"] = 0
+    script_update_checks["total_int"] = 0
     output_file = "daily_update_checks.json"
     current_date = datetime.now().strftime("%Y-%m-%d")
     for script in data.get('scripts', []):
@@ -57,7 +143,7 @@ def main():
         if not star_json:
             continue
         plot_script_stats(script_name, greasyfork_id, star_json)     
-    script_update_checks["total_int"] =script_update_checks["total"]   
+    script_update_checks["total_int"] = script_update_checks["total"] 
     script_update_checks = dict(sorted(script_update_checks.items(), key=lambda item: item[1], reverse=True))
     script_update_checks["total"] = format_total(script_update_checks["total"])
     with open(output_file, "w", encoding="utf-8") as f:
